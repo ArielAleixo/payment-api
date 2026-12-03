@@ -246,3 +246,15 @@ Gateway approval, cancellation, asynchronous processing and automatic reconcilia
 ## License
 
 This project was developed as a technical challenge.
+
+## AI Assistance Disclosure
+
+AI tools were used as supporting resources during the development of this project, particularly for:
+
+- **Environment setup:** assistance with configuring the development environment, dependencies, Docker and database infrastructure.
+- **Test creation:** assistance in designing and implementing automated tests for the application.
+- **Error analysis and troubleshooting:** assistance in understanding build errors, debugging issues, and identifying possible solutions.
+
+AI-generated suggestions and test implementations were used as development aids. The application was built, executed, and tested locally to validate its functionality.
+
+The use of AI is disclosed to provide transparency about the development process.
