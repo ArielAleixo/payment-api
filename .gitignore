@@ -1,0 +1,13 @@
+.gradle/
+build/
+bin/
+out/
+.env
+.env.*
+!.env.example
+*.log
+.classpath
+.project
+.settings/
+.idea/
+.vscode/
