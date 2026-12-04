@@ -28,6 +28,10 @@ import com.payment.api.gateway.PaymentGateway;
 import com.payment.api.gateway.dto.GatewayPaymentResponse;
 import com.payment.api.repository.PaymentRepository;
 
+import java.util.UUID;
+
+import com.payment.api.exception.PaymentNotFoundException;
+
 class PaymentServiceTest {
 
     private PaymentRepository paymentRepository;
@@ -214,4 +218,119 @@ class PaymentServiceTest {
         verify(paymentReservationService)
                 .reserve("test-key", request);
     }
+
+    @Test
+    void shouldPropagateExceptionWhenGatewayFails() {
+        Payment reservedPayment = Payment.create(
+                "test-key",
+                request.amount(),
+                request.currency(),
+                request.reference(),
+                request.method()
+        );
+
+        when(paymentRepository.findByIdempotencyKey("test-key"))
+                .thenReturn(Optional.empty());
+
+        when(paymentReservationService.reserve("test-key", request))
+                .thenReturn(reservedPayment);
+
+        when(paymentGateway.createPayment(any()))
+                .thenThrow(new RuntimeException("Gateway unavailable"));
+
+        assertThrows(
+                RuntimeException.class,
+                () -> paymentService.createPayment("test-key", request)
+        );
+
+        verify(paymentGateway).createPayment(any());
+
+        verify(paymentUpdateService, never())
+                .updateFromGateway(any(), any());
+    }
+
+    @Test
+    void shouldRejectNullGatewayResponse() {
+        Payment reservedPayment = Payment.create(
+                "test-key",
+                request.amount(),
+                request.currency(),
+                request.reference(),
+                request.method()
+        );
+
+        when(paymentRepository.findByIdempotencyKey("test-key"))
+                .thenReturn(Optional.empty());
+
+        when(paymentReservationService.reserve("test-key", request))
+                .thenReturn(reservedPayment);
+
+        when(paymentGateway.createPayment(any()))
+                .thenReturn(null);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentService.createPayment("test-key", request)
+        );
+
+        verify(paymentGateway).createPayment(any());
+
+        verify(paymentUpdateService, never())
+                .updateFromGateway(any(), any());
+    }
+
+    @Test
+    void shouldPropagateReservationFailureWithoutCallingGateway() {
+        when(paymentRepository.findByIdempotencyKey("test-key"))
+                .thenReturn(Optional.empty());
+
+        when(paymentReservationService.reserve("test-key", request))
+                .thenThrow(new RuntimeException("Database unavailable"));
+
+        assertThrows(
+                RuntimeException.class,
+                () -> paymentService.createPayment("test-key", request)
+        );
+
+        verify(paymentReservationService)
+                .reserve("test-key", request);
+
+        verify(paymentGateway, never())
+                .createPayment(any());
+
+        verify(paymentUpdateService, never())
+                .updateFromGateway(any(), any());
+    }
+    
+    @Test
+    void shouldReturnPaymentWhenIdExists() {
+        UUID paymentId = UUID.randomUUID();
+
+        Payment existingPayment = mock(Payment.class);
+
+        when(paymentRepository.findById(paymentId))
+                .thenReturn(Optional.of(existingPayment));
+
+        Payment result = paymentService.getPaymentById(paymentId);
+
+        assertSame(existingPayment, result);
+
+        verify(paymentRepository).findById(paymentId);
+    }
+
+    @Test
+    void shouldThrowPaymentNotFoundWhenIdDoesNotExist() {
+        UUID paymentId = UUID.randomUUID();
+
+        when(paymentRepository.findById(paymentId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                PaymentNotFoundException.class,
+                () -> paymentService.getPaymentById(paymentId)
+        );
+
+        verify(paymentRepository).findById(paymentId);
+    }
+
 }

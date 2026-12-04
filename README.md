@@ -51,7 +51,7 @@ Configure the variables in `.env`:
 
 ```dotenv
 DB_PASSWORD=your_local_database_password
-JUNTOS_SEFAZ_API_TOKEN=your_staging_api_token
+JUNTOS_SE_FAZ_API_TOKEN=your_staging_api_token
 ```
 
 Do not commit `.env` or expose API credentials.
@@ -61,13 +61,13 @@ The Docker Compose configuration uses `DB_PASSWORD` to initialize PostgreSQL.
 The Spring Boot application also requires the following environment variables:
 
 - `DB_PASSWORD`
-- `JUNTOS_SEFAZ_API_TOKEN`
+- `JUNTOS_SE_FAZ_API_TOKEN`
 
 When running from PowerShell, configure them in the current session:
 
 ```powershell
 $env:DB_PASSWORD = "your_local_database_password"
-$env:JUNTOS_SEFAZ_API_TOKEN = "your_staging_api_token"
+$env:JUNTOS_SE_FAZ_API_TOKEN = "your_staging_api_token"
 ```
 
 When running from Eclipse, configure the same variables in the Run Configuration environment settings.
