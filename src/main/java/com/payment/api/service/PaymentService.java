@@ -55,6 +55,9 @@ public class PaymentService {
 
         Payment payment = existingPayment.get();
 
+        /* A reused key must represent exactly the same payment request.
+        compareTo() compares monetary values regardless of BigDecimal scale.*/
+        
         boolean sameRequest =
                 payment.getAmount().compareTo(request.amount()) == 0
                 && Objects.equals(payment.getCurrency(), request.currency())
@@ -74,6 +77,9 @@ public class PaymentService {
             String idempotencyKey,
             CreatePaymentRequest request) {
 
+    	/*Reserve the payment before contacting the external gateway.
+        This ensures the idempotency key is persisted before processing starts.*/
+    	
         ReservationResult reservation =
                 reserveOrGetPayment(idempotencyKey, request);
 
@@ -92,6 +98,7 @@ public class PaymentService {
                         payment.getMethod()
                 );
 
+        // Only newly reserved payments are submitted to the gateway.
         GatewayPaymentResponse gatewayResponse =
                 paymentGateway.createPayment(gatewayRequest);
 
@@ -101,6 +108,7 @@ public class PaymentService {
             );
         }
 
+        // Synchronize the local payment with the gateway response.
         return paymentUpdateService.updateFromGateway(
                 payment.getId(),
                 gatewayResponse
@@ -120,6 +128,7 @@ public class PaymentService {
 
         idempotencyKeyValidator.validate(idempotencyKey);
 
+        // Fast path: reuse an existing payment when the request is identical.
         Payment existingPayment =
                 checkIdempotency(idempotencyKey, request);
 
@@ -138,6 +147,8 @@ public class PaymentService {
 
         } catch (DataIntegrityViolationException exception) {
 
+        	/* Another concurrent request may have reserved the same key.
+            Recheck the database instead of attempting another gateway call.*/
             Payment paymentCreatedByAnotherRequest =
                     checkIdempotency(idempotencyKey, request);
 
@@ -148,10 +159,14 @@ public class PaymentService {
                 );
             }
 
+            /* Preserve the original database error if it was not an
+            idempotency race that could be resolved by finding the payment.*/
             throw exception;
         }
     }
 
+    /* Indicates whether this request created the reservation or reused
+    a payment previously created by another request.*/
     private record ReservationResult(
             Payment payment,
             boolean created) {
